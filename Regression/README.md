@@ -1,0 +1,1 @@
+Project for my regression course. We were tasked with creating an initial regression model on a dataset of our choice and checking key metrics to determine its performance. Then using diagnostics testing to check for areas of improvement, apply techniques in order to improve the performance of the model. You can read the pdf file for the full report on the whole project.

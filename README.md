@@ -1,0 +1,1 @@
+This repo contains some class assignments and projects from my computer science courses.

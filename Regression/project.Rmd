@@ -1,0 +1,101 @@
+---
+title: "Project"
+output: html_document
+date: "2024-11-16"
+---
+
+
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = TRUE)
+```
+## Read data
+
+```{r read}
+#Read data and add libraries
+library(car)
+library(car)
+library(lmtest)
+df <- read.csv("real_estate_data_chicago.csv")
+```
+
+```{r cleaning}
+#One hot encoding and making dummy variables for housing types, grouping all housing thats not single_family or condos.
+df$single[df$type == "single_family"] <- 1
+df$single[is.na(df$single)] <- 0
+
+df$condo[df$type == "condos"] <- 1
+df$condo[is.na(df$condo)] <- 0
+
+#Inferring values for baths and beds based on median of dataset
+df$baths[is.na(df$baths)] <- median(df$baths, na.rm= TRUE)
+df$beds[is.na(df$beds)] <- median(df$beds, na.rm= TRUE)
+
+#If no garage value given assume no garage space
+df$garage[is.na(df$garage)] <- 0
+
+#Remove all data points that do not have data for the following columns
+df<- df[complete.cases(df[, c("sqft", "lastSoldPrice", "listPrice", "stories")]), ]
+```
+
+## Initial Model
+```{r model}
+#Initial linear regression model
+model <- lm(sqrt(df$listPrice) ~ single+condo+beds+baths+garage+stories+sqft+lastSoldPrice, data= df)
+confint(model)
+summary(model)
+```
+## Initial diagnostic tests
+```{r tests}
+#Diagnostic tests to assess our initial model
+durbinWatsonTest(model)
+bptest(model)
+plot(model)
+vif(model)
+
+#Plot cooks distance and make graph of points that are above the threshold
+cooksd <- cooks.distance(model)
+sample <- nrow(df)
+plot(cooksd, pch="*", cex=2, main="Influential Obs by Cooks distance")  # plot cook's distance
+abline(h = 4/sample, col="red")  # add cutoff line
+text(x=1:length(cooksd)+1, y=cooksd, labels=ifelse(cooksd>4/sample, names(cooksd),""), col="red")  # add labels
+influential <- as.numeric(names(cooksd)[(cooksd > (4/sample))])
+
+#Remove influential points from dataset
+df2 <- df[-influential, ]
+
+```
+## Model after changing housing grouping and adding interaction terms
+```{r model2}
+#Test if grouping single_family and condo gives better results. 
+#Does not
+#df2$house[df2$type=="single_family"] <- 1
+#df2$house[df2$type=="condo"] <- 1
+#df2$house[is.na(df2$house)] <- 0
+
+
+#Change grouping of house type, Make single_family dummy variable and group the rest of the housing (condos and townhouses)
+#Make interaction terms between bed and baths and stories and sqft.
+model2 <- lm(df2$listPrice ~ single+beds*baths+stories*sqft+lastSoldPrice, data= df2)
+plot(model2)
+confint(model2)
+summary(model2)
+
+```
+## Model after doing weighted least squares
+```{r model3}
+#Perform weighted least squares to improve Heteroscedasticity, use bp test to check if problem solved
+wt <- 1 / lm(abs(model2$residuals) ~ model2$fitted.values)$fitted.values^2
+model3 <- lm(df2$listPrice ~single+beds*baths+stories*sqft+lastSoldPrice, data= df2, weights = wt)
+bptest(model3)
+
+#Test to see if square root transformation will result in passing the bp test. 
+#Does not pass bp test
+#model3 <- lm(sqrt(df2$listPrice) ~ single+beds*baths+stories*sqft+lastSoldPrice, data= df2)
+#bptest(model3)
+
+#Diagnostic plots and summary
+plot(model3)
+confint(model3)
+summary(model3)
+```
