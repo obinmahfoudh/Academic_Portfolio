@@ -1,0 +1,1 @@
+Project for my Networks course. Analyzed a dataset of our choosing, in this case I chose to analyze the bitcoin otc network.
